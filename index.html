@@ -260,6 +260,9 @@
   .pt-desc{font-size:12.5px;color:var(--muted);line-height:1.55}
   .pt-link{font-size:11.5px;color:var(--teal-d);font-weight:700;margin-top:2px}
   .partner-empty{color:var(--muted);font-size:14px;padding:30px 4px;text-align:center}
+  .partner-group{grid-column:1/-1;font-family:'Archivo';font-weight:800;color:var(--teal-d);font-size:13px;text-transform:uppercase;letter-spacing:.06em;margin:12px 0 -4px}
+  .ad-drag{color:var(--muted);font-size:18px;cursor:grab;user-select:none;padding:4px}
+  .admin-item.dragging{opacity:.45}.admin-item.drag-over{border-top:2px solid var(--teal)}
   /* reviews */
   .rv-summary{display:flex;align-items:center;gap:18px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:20px 24px;margin-bottom:16px;flex-wrap:wrap}
   .rv-avg{font-family:'Archivo',sans-serif;font-weight:800;font-size:40px;line-height:1;color:var(--ink)}
@@ -3172,11 +3175,17 @@ function buildAdminLists(){
     if(!(DB.ads||[]).length){ dl.innerHTML='<div class="cp-empty">Henüz reklam eklenmedi.</div>'; }
     (DB.ads||[]).forEach((a,i)=>{
       const it=document.createElement('div'); it.className='admin-item';
+      it.draggable=true; it.dataset.adIndex=i;
       const thumb = a.img ? `<div class="ad-thumb"><img src="${esc(a.img)}" alt=""></div>` : `<div class="ad-thumb ad-thumb-text">${esc((a.name||adDomain(a.link)||'Aa').slice(0,3))}</div>`;
-      it.innerHTML=`${thumb}
+      it.innerHTML=`<span class="ad-drag" title="Sıralamak için sürükle">⠿</span>${thumb}
         <div class="ai-main"><div class="ai-title">${esc(a.name||adDomain(a.link)||'(isimsiz)')}</div><div class="ai-meta">${a.link?('<span class="pill">'+esc(adDomain(a.link))+'</span>'+(a.img?'logolu':'yazı reklam')):(a.img?'logolu, bağlantısız':'bağlantı yok')}</div></div>
         <div class="ai-actions"><button class="btn btn-out btn-mini" onclick="editAd(${i})">Düzenle</button><button class="btn btn-danger btn-mini" onclick="delAd(${i})">Sil</button></div>`;
       dl.appendChild(it);
+      it.addEventListener('dragstart',e=>{it.classList.add('dragging');e.dataTransfer.effectAllowed='move';});
+      it.addEventListener('dragend',()=>it.classList.remove('dragging'));
+      it.addEventListener('dragover',e=>{e.preventDefault();it.classList.add('drag-over');});
+      it.addEventListener('dragleave',()=>it.classList.remove('drag-over'));
+      it.addEventListener('drop',e=>{e.preventDefault();it.classList.remove('drag-over');const from=+dl.querySelector('.dragging')?.dataset.adIndex,to=+it.dataset.adIndex;if(Number.isNaN(from)||from===to)return;const [m]=DB.ads.splice(from,1);DB.ads.splice(to,0,m);saveDB();buildAdminLists();});
     });
   }
 }
@@ -3422,7 +3431,7 @@ function editAd(idx){
   document.getElementById('editorDelete').style.display=isNew?'none':'';
   document.getElementById('editorCopy').style.display='none'; _copy=null;
   document.getElementById('editorBody').innerHTML=`
-    <div class="ed-field"><label>İsim / Firma</label><input type="text" id="adName" value="${esc(a.name||'')}" placeholder="Örn: Belek Mimarlık"></div>
+    <div class="ed-row c2"><div class="ed-field"><label>İsim / Firma</label><input type="text" id="adName" value="${esc(a.name||'')}" placeholder="Örn: Belek Mimarlık"></div><div class="ed-field"><label>Grup / Marka</label><input type="text" id="adGroup" value="${esc(a.group||'')}" placeholder="Örn: Knauf"></div></div>
     <div class="ed-field"><label>Açıklama</label><textarea id="adDesc" rows="2" placeholder="Firma hakkında kısa açıklama (opsiyonel)">${esc(a.desc||'')}</textarea></div>
     <div class="ed-field"><label>Site Adresi (tıklanınca açılır)</label><input type="text" id="pfSite" value="${esc(a.link||'')}" placeholder="Örn: belekmimarlik.com"></div>
     <div class="ed-field"><label>Logo</label><div id="adPrev" class="ad-prev empty">Önizleme burada görünür</div></div>
@@ -3439,9 +3448,10 @@ function editAd(idx){
     const img=url||data;
     const link=document.getElementById("pfSite").value.trim();
     const name=document.getElementById('adName').value.trim();
+    const group=document.getElementById('adGroup').value.trim();
     const desc=document.getElementById('adDesc').value.trim();
     if(!img && !link && !name){ alert('En az bir isim, web adresi veya logo girin.'); return; }
-    const obj={ img, link, name, desc };
+    const obj={ img, link, name, desc, group };
     if(isNew){ if(!Array.isArray(DB.ads))DB.ads=[]; DB.ads.push(obj); } else DB.ads[idx]=obj;
     let saved=true; try{ localStorage.setItem(LS,JSON.stringify(DB)); }catch(e){ saved=false; }
     if(!saved) alert('Uyarı: Görsel tarayıcı hafızasına sığmadı (muhtemelen çok büyük). Daha küçük bir logo kullanın ya da bir Görsel URL girin.');
@@ -3481,10 +3491,12 @@ function buildPartners(){
   const list=(DB.ads||[]).filter(a=>a&&a.img);
   if(!list.length){ grid.innerHTML=''; empty.style.display=''; return; }
   empty.style.display='none';
+  let lastGroup='';
   grid.innerHTML=list.map(a=>{
     const fb=a.name||adDomain(a.link)||'Ortak';
+    const gh=a.group&&a.group!==lastGroup?`<div class="partner-group">${esc(a.group)}</div>`:''; lastGroup=a.group||lastGroup;
     const body=`<div class="pt-logo"><img src="${esc(a.img)}" alt="${esc(fb)}" onerror="adImgFail(this)"></div>`;
-    return a.link ? `<a class="partner-tile" href="${esc(adHref(a.link))}" target="_blank" rel="noopener nofollow" aria-label="${esc(fb)} sitesini aç" data-k="${esc(fb)}" onclick="adClick(this.getAttribute('data-k'))">${body}</a>` : `<div class="partner-tile" aria-label="${esc(fb)}">${body}</div>`;
+    return gh+(a.link ? `<a class="partner-tile" href="${esc(adHref(a.link))}" target="_blank" rel="noopener nofollow" aria-label="${esc(fb)} sitesini aç" data-k="${esc(fb)}" onclick="adClick(this.getAttribute('data-k'))">${body}</a>` : `<div class="partner-tile" aria-label="${esc(fb)}">${body}</div>`);
   }).join('');
 }
 
