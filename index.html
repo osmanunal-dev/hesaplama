@@ -427,9 +427,14 @@
   .ed-sec{font-family:'Archivo';font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--teal-d);margin:22px 0 12px;padding-bottom:7px;border-bottom:1px solid var(--line-2)}
 
   /* material rows */
-  .mat-head,.mat-row{display:grid;grid-template-columns:1.4fr 1fr .8fr .9fr .7fr .8fr 30px;gap:7px;align-items:center}
+  .mat-head,.mat-row{display:grid;grid-template-columns:22px 1.4fr 1fr .8fr .9fr .7fr .8fr 30px;gap:7px;align-items:center}
   .mat-head{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;margin-bottom:6px;padding:0 2px}
   .mat-row{margin-bottom:7px}
+  .mat-row{cursor:grab}
+  .mat-row:active{cursor:grabbing}
+  .mat-row.dragging{opacity:.45}
+  .mat-row.drag-over{border-top:2px solid var(--teal);padding-top:5px}
+  .mat-drag{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:18px;user-select:none;cursor:grab}
   .mat-row input,.mat-row select{width:100%;font-family:'Inter';font-size:12.5px;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink)}
   .mat-row input.num{font-family:'JetBrains Mono';text-align:right}
   .mat-row input:focus,.mat-row select:focus{outline:none;border-color:var(--teal)}
@@ -3191,7 +3196,8 @@ function addMatRow(m){
   const div=document.createElement('div'); div.className='mat-row';
   const units=['adet','set','m²','mt','kg','lt','takım'];
   const bases=[['area','/m²'],['perimeter','/çevre'],['fixed','sabit']];
-  div.innerHTML=`
+  div.draggable=true;
+  div.innerHTML=`<span class="mat-drag" title="Satırı taşı" aria-label="Satırı taşı">⠿</span>
     <input class="mr-name" placeholder="Malzeme" value="${esc(m.name)}">
     <input class="mr-note" placeholder="Not" value="${esc(m.note||'')}">
     <select class="mr-unit">${units.map(u=>`<option ${u===m.unit?'selected':''}>${u}</option>`).join('')}</select>
@@ -3199,6 +3205,16 @@ function addMatRow(m){
     <input class="mr-factor num" type="number" step="0.01" value="${m.factor}">
     <input class="mr-price num" type="number" step="0.01" value="${m.price}">
     <button class="mr-del" onclick="this.parentElement.remove()">✕</button>`;
+  div.addEventListener('dragstart',e=>{ div.classList.add('dragging'); e.dataTransfer.effectAllowed='move'; });
+  div.addEventListener('dragend',()=>{ div.classList.remove('dragging'); host.querySelectorAll('.drag-over').forEach(x=>x.classList.remove('drag-over')); });
+  div.addEventListener('dragover',e=>{ e.preventDefault(); if(!div.classList.contains('dragging')) div.classList.add('drag-over'); });
+  div.addEventListener('dragleave',()=>div.classList.remove('drag-over'));
+  div.addEventListener('drop',e=>{
+    e.preventDefault(); div.classList.remove('drag-over');
+    const dragging=host.querySelector('.dragging'); if(!dragging||dragging===div)return;
+    const rect=div.getBoundingClientRect();
+    host.insertBefore(dragging,e.clientY<rect.top+rect.height/2?div:div.nextSibling);
+  });
   host.appendChild(div);
 }
 function readMats(){
@@ -3242,7 +3258,7 @@ function editCalc(id){
     </div>
     <div class="ed-field"><label>Notlar (müşteriye görünür, müşteri değiştiremez)</label><textarea id="cf-notes" rows="2" placeholder="Bu imalatla ilgili müşteriye gösterilecek açıklama/uyarı (opsiyonel)">${esc(c.notes||'')}</textarea></div>
     <div class="ed-sec ed-sec-flex">Malzeme Analizi <button type="button" class="btn btn-out btn-mini" style="text-transform:none;letter-spacing:0;font-weight:600" onclick="openCopyPicker()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Başka İmalattan Kopyala</button></div>
-    <div class="mat-head"><span>Malzeme</span><span>Not</span><span>Birim</span><span>Baz</span><span>Sarfiyat</span><span>Fiyat</span><span></span></div>
+    <div class="mat-head"><span></span><span>Malzeme</span><span>Not</span><span>Birim</span><span>Baz</span><span>Sarfiyat</span><span>Fiyat</span><span></span></div>
     <div id="matRows"></div>
     <button class="add-row" onclick="addMatRow()">+ Malzeme Ekle</button>`;
   const host=document.getElementById('matRows'); c.mats.forEach(m=>addMatRow(m)); if(!c.mats.length){addMatRow();addMatRow();}
