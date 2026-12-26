@@ -249,11 +249,11 @@
   .page-hero .eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);font-weight:700}
   .page-hero h2{font-family:'Archivo',sans-serif;font-weight:800;font-size:clamp(24px,4vw,33px);letter-spacing:-.015em;margin:8px 0 10px;line-height:1.08}
   .page-hero p{font-size:14.5px;color:var(--muted);line-height:1.6;max-width:660px}
-  .partner-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
-  .partner-tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column;text-align:center;transition:.18s;text-decoration:none}
+  .partner-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,220px));gap:16px}
+  .partner-tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;display:flex;transition:.18s;text-decoration:none}
   a.partner-tile:hover{transform:translateY(-3px);border-color:var(--teal);box-shadow:0 8px 26px -12px rgba(22,32,43,.3)}
-  .pt-logo{width:100%;height:160px;background:#fff;border-bottom:1px solid var(--line-2);overflow:hidden;display:flex}
-  .pt-logo img{width:100%;height:100%;object-fit:cover;display:block}
+  .pt-logo{width:100%;height:160px;background:#fff;overflow:hidden;display:flex}
+  .pt-logo img{width:100%;height:100%;object-fit:contain;display:block}
   .pt-logo-txt{font-family:'Archivo',sans-serif;font-weight:800;font-size:22px;color:var(--teal-d)}
   .pt-body{padding:14px 16px 18px;display:flex;flex-direction:column;gap:6px}
   .pt-name{font-family:'Archivo',sans-serif;font-weight:800;font-size:16px;color:var(--ink)}
@@ -3478,17 +3478,13 @@ function adDomain(u){ try{ return new URL(adHref(u)).hostname.replace(/^www\./,'
 function buildPartners(){
   const grid=document.getElementById('partnerGrid'), empty=document.getElementById('partnerEmpty');
   if(!grid)return;
-  const list=(DB.ads||[]).filter(a=>a&&(a.img||a.link||a.name));
+  const list=(DB.ads||[]).filter(a=>a&&a.img);
   if(!list.length){ grid.innerHTML=''; empty.style.display=''; return; }
   empty.style.display='none';
   grid.innerHTML=list.map(a=>{
     const fb=a.name||adDomain(a.link)||'Ortak';
-    const logo = a.img ? `<div class="pt-logo"><img src="${esc(a.img)}" alt="${esc(fb)}" onerror="adImgFail(this)"></div>` : `<div class="pt-logo pt-logo-txt">${esc(fb)}</div>`;
-    const nm = `<div class="pt-name">${esc(fb)}</div>`;
-    const dsc = a.desc ? `<div class="pt-desc">${esc(a.desc)}</div>` : '';
-    const lk = a.link ? `<div class="pt-link">${esc(adDomain(a.link))} →</div>` : '';
-    const body=`${logo}<div class="pt-body">${nm}${dsc}${lk}</div>`;
-    return a.link ? `<a class="partner-tile" href="${esc(adHref(a.link))}" target="_blank" rel="noopener nofollow" data-k="${esc(fb)}" onclick="adClick(this.getAttribute('data-k'))">${body}</a>` : `<div class="partner-tile">${body}</div>`;
+    const body=`<div class="pt-logo"><img src="${esc(a.img)}" alt="${esc(fb)}" onerror="adImgFail(this)"></div>`;
+    return a.link ? `<a class="partner-tile" href="${esc(adHref(a.link))}" target="_blank" rel="noopener nofollow" aria-label="${esc(fb)} sitesini aç" data-k="${esc(fb)}" onclick="adClick(this.getAttribute('data-k'))">${body}</a>` : `<div class="partner-tile" aria-label="${esc(fb)}">${body}</div>`;
   }).join('');
 }
 
