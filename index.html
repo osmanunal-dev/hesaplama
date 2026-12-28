@@ -2810,6 +2810,8 @@ const DEFAULT_DB={
 
 /* ============ DURUM & KALICILIK ============ */
 const LS='yapiHesap_v2';
+const CLOUD_API='/api/data';
+let cloudLoaded=false;
 function _hash(s){ let h=5381,i=s.length; while(i)h=(h*33)^s.charCodeAt(--i); return (h>>>0).toString(36); }
 const BASE_SIG=_hash(JSON.stringify(DEFAULT_DB));
 let DB, current=null, isAdmin=false, adminUnlocked=false, adminSubTab='calc';
@@ -2836,7 +2838,33 @@ function loadDB(){
   if(!Array.isArray(DB.reviews))DB.reviews=[];
   if(!Array.isArray(DB.ads))DB.ads=[];
 }
-function saveDB(){ try{ DB._sig=BASE_SIG; localStorage.setItem(LS,JSON.stringify(DB)); }catch(e){} }
+function saveDB(){
+  try{ DB._sig=BASE_SIG; localStorage.setItem(LS,JSON.stringify(DB)); }catch(e){}
+  if(cloudLoaded) syncCloud();
+}
+async function syncCloud(){
+  try{
+    await fetch(CLOUD_API,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(DB)});
+  }catch(e){ console.warn('Ortak veri senkronizasyonu başarısız',e); }
+}
+async function loadCloud(){
+  try{
+    const r=await fetch(CLOUD_API,{cache:'no-store'});
+    if(!r.ok){ cloudLoaded=true; return; }
+    const remote=await r.json();
+    if(remote&&remote.calcs&&remote.articles){
+      DB=remote; DB._sig=BASE_SIG;
+      if(!DB.admin)DB.admin={pass:'admin1234'};
+      if(!DB.globals)DB.globals=clone(DEFAULT_DB.globals);
+      if(!DB.catColors)DB.catColors=clone(DEFAULT_DB.catColors);
+      if(!Array.isArray(DB.ads))DB.ads=[];
+      if(!Array.isArray(DB.reviews))DB.reviews=[];
+      try{localStorage.setItem(LS,JSON.stringify(DB));}catch(e){}
+      rebuildAll();
+    } else if(DB&&DB.calcs&&DB.articles){ await syncCloud(); }
+  }catch(e){ console.warn('Ortak veri yüklenemedi',e); }
+  cloudLoaded=true;
+}
 
 /* ---- İstatistik (yalnızca bu tarayıcıda) ---- */
 const STATS_LS='yapiHesap_stats';
@@ -3578,6 +3606,7 @@ function rebuildAll(){
 /* ============ BAŞLAT ============ */
 document.getElementById('yr').textContent=new Date().getFullYear();
 loadDB(); loadStats(); loadReviews(); buildTree(); buildBlog(); buildPartners(); buildReviews();
+loadCloud();
 try{ if(sessionStorage.getItem('yapiAdmin')==='1') isAdmin=true; }catch(e){}
 try{ const s=((location.hash||'')+' '+(location.search||'')).toLowerCase(); if(/yonetim|admin/.test(s)) adminUnlocked=true; }catch(e){}
 updateLockUI();
